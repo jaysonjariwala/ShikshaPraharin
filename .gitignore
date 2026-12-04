@@ -21,4 +21,4 @@ reports/
 logs/
 
 # list of users with passwords: keep it only on your computer
-users.csv
+# users.csv
