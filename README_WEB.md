@@ -28,6 +28,12 @@ streamlit run streamlit_app.py
 
 The browser opens at http://localhost:8501. Log in as `admin` / `admin`.
 
+## users.csv (not in this repository)
+
+The login needs `users.csv` (user ID, password, role, district). It is kept only on our computers and is in
+`.gitignore`, so it is not uploaded to GitHub. Put `users.csv` in this folder before running the portal or the
+terminal program. If it is missing, the login page says "Cannot start ... contact the admin".
+
 ## Data
 
 The UDISE+ files are not in this repository. The admin uploads them on the **Data upload** page:

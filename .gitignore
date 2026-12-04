@@ -4,6 +4,7 @@ __pycache__/
 
 # backup folder
 /BAK
+/BAK/*.zip
 
 # raw UDISE+ data and the example upload zip: do not put them in a public repository
 /data
@@ -18,3 +19,6 @@ web_data/
 # program outputs
 reports/
 logs/
+
+# list of users with passwords: keep it only on your computer
+users.csv

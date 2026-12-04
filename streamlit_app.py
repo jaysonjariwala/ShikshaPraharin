@@ -36,6 +36,8 @@ USERS_FILE = os.path.join(BASE, "users.csv")
 WEIGHTS_FILE = os.path.join(BASE, "weights.csv")
 LOG_FILE = os.path.join(BASE, "logs", "activity_log.csv")
 ASSETS = os.path.join(BASE, "assets")
+LOGO = os.path.join(ASSETS, "logo.png")
+LOGO_ICON = os.path.join(ASSETS, "logo_icon.png")
 NEEDED = ["_prof1.csv", "_prof2.csv", "_fac.csv", "_tch.csv", "_enr1.csv", "_enr2.csv"]
 
 # district name, state, latitude, longitude (district headquarters)
@@ -62,7 +64,8 @@ ICONS = {"Home": "🏠", "School report (Module A)": "🏫", "District summary":
          "Student dropout check (Module B)": "🧒", "Data upload": "⬆️", "Data validation": "🔎",
          "Users": "👥", "Activity log": "📝"}
 
-st.set_page_config(page_title="ShikshaPraharin", page_icon="🛡️", layout="wide")
+st.set_page_config(page_title="ShikshaPraharin", layout="wide",
+                   page_icon=LOGO_ICON if os.path.isfile(LOGO_ICON) else "🛡️")
 
 st.markdown("""
 <style>
@@ -78,6 +81,11 @@ st.markdown("""
 .sp-small {font-size: 0.85rem; color: #5A6B85;}
 </style>
 """, unsafe_allow_html=True)
+
+
+def show_logo(width):
+    if os.path.isfile(LOGO):
+        st.image(LOGO, width=width)
 
 
 # =====================================================================
@@ -230,10 +238,25 @@ def load_users(_stamp):
     return quiet(user_access.load_users, USERS_FILE)
 
 
+def write_log(user_id, role, module, search_type, query, status):
+    """same log file as the terminal program. If the last row has no line end
+    (for example after the file was saved in Excel), add it first so two rows are not joined."""
+    try:
+        if os.path.isfile(LOG_FILE) and os.path.getsize(LOG_FILE) > 0:
+            with open(LOG_FILE, "rb") as f:
+                f.seek(-1, os.SEEK_END)
+                last = f.read(1)
+            if last not in (b"\n", b"\r"):
+                with open(LOG_FILE, "a", newline="", encoding="utf-8") as f:
+                    f.write("\r\n")
+    except OSError:
+        pass
+    user_access.write_log(LOG_FILE, user_id, role, "Web: " + module, search_type, query, status)
+
+
 def log(module, search_type, query, status):
     user = st.session_state.get("user") or {}
-    user_access.write_log(LOG_FILE, user.get("user_id", "-"), user.get("role", "-"), "Web: " + module,
-                          search_type, query, status)
+    write_log(user.get("user_id", "-"), user.get("role", "-"), module, search_type, query, status)
 
 
 def allowed_districts(user):
@@ -374,8 +397,9 @@ def district_stats(district):
 # login
 # =====================================================================
 def login_page():
-    st.markdown('<div class="sp-banner"><h1>🛡️ ShikshaPraharin</h1>'
-                '<p>RTE School Checker (Article 21A) and Dropout Early Warning System (Article 51A(k)) | '
+    show_logo(560)
+    st.markdown('<div class="sp-banner"><p style="color:white;font-size:1.05rem;margin:0">'
+                'RTE School Checker (Article 21A) and Dropout Early Warning System (Article 51A(k)) | '
                 'UDISE+ ' + YEAR + ' | Team def PyTrio(), M26CS0.301</p></div>', unsafe_allow_html=True)
     left, right = st.columns([3, 2], gap="large")
     with left:
@@ -386,7 +410,8 @@ def login_page():
         st.subheader("Login")
         users = load_users(stamp(USERS_FILE))
         if users is None:
-            st.error("Cannot start: the list of approved users (users.csv) is missing or empty.")
+            st.error("Cannot start: the list of approved users (users.csv) is missing or empty. "
+                     "Please contact the admin (Data Manager).")
             return
         attempts = st.session_state.get("attempts", 0)
         if attempts >= user_access.MAX_ATTEMPTS:
@@ -413,15 +438,13 @@ def login_page():
                 st.rerun()
             else:
                 st.session_state["attempts"] = attempts + 1
-                user_access.write_log(LOG_FILE, user_id or "-", "-", "Web: Login", "Login",
-                                      "wrong user id or password", "Failed")
+                write_log(user_id or "-", "-", "Login", "Login", "wrong user id or password", "Failed")
                 st.error("Login failed: user ID or password is wrong. Attempts left: " +
                          str(user_access.MAX_ATTEMPTS - attempts - 1))
             if st.session_state["attempts"] >= user_access.MAX_ATTEMPTS:
                 st.error("Too many wrong attempts. Please contact the admin (Data Manager).")
-        st.markdown('<p class="sp-small">Only pre-approved users (users.csv). In this first version the '
-                    'password is the same as the user ID. Example: admin, moe_central, state_kerala, '
-                    'deo_surat, crc1_kollam, or a school pseudocode such as 3532992.</p>', unsafe_allow_html=True)
+        st.markdown('<p class="sp-small">For your user ID and password, please contact the admin '
+                    '(Data Manager).</p>', unsafe_allow_html=True)
 
 
 # =====================================================================
@@ -927,7 +950,19 @@ def page_log(user):
     if not os.path.isfile(LOG_FILE):
         st.info("The log is empty.")
         return
-    df = pd.read_csv(LOG_FILE, dtype=str)
+    rows, bad = [], 0
+    with open(LOG_FILE, newline="", encoding="utf-8", errors="replace") as f:
+        reader = csv.reader(f)
+        header = next(reader, None)
+        for row in reader:
+            if len(row) == len(user_access.LOG_COLUMNS):
+                rows.append(row)
+            elif row:
+                bad += 1
+    df = pd.DataFrame(rows, columns=user_access.LOG_COLUMNS)
+    if bad:
+        st.caption(str(bad) + " line(s) of the log file could not be read (two rows joined in one line), "
+                   "so they are not shown.")
     f1, f2 = st.columns(2)
     status = f1.multiselect("Status", sorted(df["status"].dropna().unique()))
     uid = f2.text_input("User ID")
@@ -948,7 +983,9 @@ def main():
         login_page()
         return
     with st.sidebar:
-        st.markdown("### 🛡️ ShikshaPraharin")
+        if os.path.isfile(LOGO_ICON):
+            st.image(LOGO_ICON, width=56)
+        st.markdown("### ShikshaPraharin")
         st.markdown(f"**{user['user_id']}**  \n{user['designation']}  \n"
                     f"<span class='sp-badge' style='background:{NAVY}'>{user['role']}</span>", unsafe_allow_html=True)
         page = st.radio("Menu", PAGES[user["role"]], format_func=lambda p: ICONS[p] + "  " + p)
@@ -961,6 +998,7 @@ def main():
                 st.session_state.pop(k, None)
             st.rerun()
         st.caption("UDISE+ " + YEAR + " | Team def PyTrio()")
+    show_logo(340)
     {"Home": page_home, "School report (Module A)": page_school, "District summary": page_district,
      "Student dropout check (Module B)": page_students, "Data upload": page_upload,
      "Data validation": page_validation, "Users": page_users, "Activity log": page_log}[page](user)
