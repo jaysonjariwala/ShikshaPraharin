@@ -1,0 +1,20 @@
+# python
+__pycache__/
+*.pyc
+
+# backup folder
+/BAK
+
+# raw UDISE+ data and the example upload zip: do not put them in a public repository
+/data
+data_for_web/udise_*.zip
+
+# synthetic optional files (the web portal uses data_for_web instead)
+/optional_data
+
+# files uploaded in the web portal (UDISE+ data stays on your computer)
+web_data/
+
+# program outputs
+reports/
+logs/

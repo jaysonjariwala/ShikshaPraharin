@@ -1,0 +1,17 @@
+indicator,weight
+attendance_below_50,16
+attendance_50_to_74,12
+absent_7_days,8
+marks_fell,8
+repeated_class,8
+family_migrates,12
+distance_over_1km,8
+first_generation,4
+bpl_family,4
+over_age,4
+language_mismatch,4
+girl_no_toilet,8
+cwsn_not_accessible,8
+mdm_not_served,4
+no_free_textbooks,2
+no_free_uniform,2
